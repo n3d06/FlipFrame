@@ -17,28 +17,36 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Home page: manages the photo widgets on the home screen and adds new ones. */
 open class MainActivity : ComponentActivity() {
 
-    private var widgets by mutableStateOf(emptyList<WidgetPhotos>())
-    private var choosingSize by mutableStateOf(false)
-    private var renaming by mutableStateOf<WidgetPhotos?>(null)
-    private var deleting by mutableStateOf<WidgetPhotos?>(null)
-    private var pinHelp by mutableStateOf(false)
+    private enum class Dialog { SIZE, RENAME, DELETE, PIN_HELP }
+
+    /** Null until the first read finishes. */
+    private var widgets by mutableStateOf<List<WidgetPhotos>?>(null)
+    private var reading: Job? = null
+    private var dialog by mutableStateOf<Dialog?>(null)
+    private var dialogWidget by mutableStateOf<Int?>(null) // the widget to rename or delete
     private val snackbar = SnackbarHostState()
 
     override fun onCreate(state: Bundle?) {
         setTheme(R.style.AppTheme)
         enableEdgeToEdge()
         super.onCreate(state)
-        widgets = readWidgets()
+        dialog = state?.getString(STATE_DIALOG)?.let(Dialog::valueOf)
+        dialogWidget = state?.getInt(STATE_WIDGET)
         setContent {
             FlipFrameTheme {
                 HomeScreen(
@@ -46,33 +54,38 @@ open class MainActivity : ComponentActivity() {
                     snackbar = snackbar,
                     onAdd = {
                         click()
-                        choosingSize = true
+                        dialog = Dialog.SIZE
                     },
                     onView = { id, key -> open(PhotoViewActivity::class.java, id, key) },
                     onEdit = { id -> open(PhotoEditActivity::class.java, id, null) },
                     onRename = {
                         click()
-                        renaming = it
+                        dialogWidget = it.id
+                        dialog = Dialog.RENAME
                     },
                     onDelete = {
                         click()
-                        deleting = it
+                        dialogWidget = it.id
+                        dialog = Dialog.DELETE
                     },
                 )
-                if (choosingSize) {
-                    SizeSheet(onClose = { choosingSize = false }) {
+                val close = { dialog = null }
+                val widget = widgets?.find { it.id == dialogWidget }
+                when (dialog) {
+                    // The sheet may report its close late, when the pin help is already open
+                    Dialog.SIZE -> SizeSheet(onClose = { if (dialog == Dialog.SIZE) close() }) {
                         click()
-                        choosingSize = false
+                        close()
                         pin(it)
                     }
+                    // key: a name typed for one widget must never be restored for another
+                    Dialog.RENAME -> if (widget != null) key(widget.id) {
+                        RenameDialog(widget.name, close) { rename(widget.id, it) }
+                    }
+                    Dialog.DELETE -> if (widget != null) DeleteDialog(widget.name, close) { delete(widget.id) }
+                    Dialog.PIN_HELP -> PinHelpDialog(onSettings = ::openPermissions, onClose = close)
+                    null -> {}
                 }
-                renaming?.let { widget ->
-                    RenameDialog(widget.name, onClose = { renaming = null }) { rename(widget.id, it) }
-                }
-                deleting?.let { widget ->
-                    DeleteDialog(widget.name, onClose = { deleting = null }) { delete(widget.id) }
-                }
-                if (pinHelp) PinHelpDialog(onSettings = ::openPermissions, onClose = { pinHelp = false })
             }
         }
         if (state == null && Build.VERSION.SDK_INT >= 31) holdSplash()
@@ -80,21 +93,45 @@ open class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        widgets = readWidgets()
+        refresh()
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putString(STATE_DIALOG, dialog?.name)
+        dialogWidget?.let { state.putInt(STATE_WIDGET, it) }
     }
 
     /** Ids of the placed widgets; tests override this with sample widgets. */
     protected open fun widgetIds(): IntArray = WidgetSize.placedIds(this)
 
-    private fun readWidgets() = widgetIds().sorted().filterNot { PhotoStore.isHidden(this, it) }.mapIndexed { index, id ->
-        val (width, height) = PhotoWidget.size(this, id)
-        WidgetPhotos(
-            id = id,
-            name = PhotoStore.name(this, id) ?: getString(R.string.widget_name, index + 1),
-            aspect = width.toFloat() / height,
-            photos = PhotoStore.keys(this, id).map { WidgetPhoto(it, PhotoStore.crop(this, it)) },
-        )
+    /** Reads the list again; an older read still running is dropped, so the latest one wins. */
+    private fun refresh() {
+        reading?.cancel()
+        val skip = deleting.toSet() // copied before reading, in case a delete finishes halfway through
+        reading = lifecycleScope.launch {
+            val list = withContext(Dispatchers.IO) { readWidgets(skip) }
+            widgets = list
+            // The widget was removed from the home screen while its dialog was open
+            val aboutWidget = dialog == Dialog.RENAME || dialog == Dialog.DELETE
+            if (aboutWidget && list.none { it.id == dialogWidget }) dialog = null
+        }
     }
+
+    private fun readWidgets(skip: Set<Int>): List<WidgetPhotos> {
+        val ids = widgetIds().sorted().filterNot { it in skip || PhotoStore.isHidden(this, it) }
+        return ids.mapIndexed { index, id ->
+            val (width, height) = PhotoWidget.size(this, id)
+            WidgetPhotos(
+                id = id,
+                name = PhotoStore.name(this, id) ?: defaultName(index),
+                aspect = width.toFloat() / height,
+                photos = PhotoStore.keys(this, id).map { WidgetPhoto(it, PhotoStore.crop(this, it)) },
+            )
+        }
+    }
+
+    private fun defaultName(index: Int) = getString(R.string.widget_name, index + 1)
 
     private fun click() = Haptics.click(window.decorView)
 
@@ -102,17 +139,31 @@ open class MainActivity : ComponentActivity() {
 
     private fun rename(id: Int, name: String) {
         confirm()
-        renaming = null
+        dialog = null
         PhotoStore.rename(this, id, name)
-        widgets = readWidgets()
+        widgets = widgets?.mapIndexed { index, widget ->
+            if (widget.id == id) widget.copy(name = name.trim().ifEmpty { defaultName(index) }) else widget
+        }
+        refresh()
     }
 
     private fun delete(id: Int) {
         confirm()
-        deleting = null
-        PhotoStore.hide(this, id)
-        lifecycleScope.launch(Dispatchers.IO) { PhotoWidget.update(applicationContext, id) }
-        widgets = readWidgets()
+        dialog = null
+        widgets = widgets?.filterNot { it.id == id }
+        deleting += id
+        val context = applicationContext
+        background.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    PhotoStore.hide(context, id)
+                    PhotoWidget.update(context, id)
+                }
+            } finally {
+                deleting -= id
+            }
+        }
+        refresh() // the default names count up, so the others may change
     }
 
     private fun open(activity: Class<*>, id: Int, key: String?) {
@@ -137,17 +188,18 @@ open class MainActivity : ComponentActivity() {
         })
     }
 
-    // ---- Ghim widget
+    // ---- Pinning widgets
 
     private fun pin(size: WidgetSize) {
         if (pinBlocked()) {
-            pinHelp = true
+            dialog = Dialog.PIN_HELP
             return
         }
-        val before = widgets.size
-        val asked = AppWidgetManager.getInstance(this)
-            .requestPinAppWidget(size.component(this), null, null)
         lifecycleScope.launch {
+            // Compare ids from the system, not the list on screen: that one may be old and leaves out deleted widgets
+            val before = withContext(Dispatchers.IO) { widgetIds().toSet() }
+            val asked = AppWidgetManager.getInstance(this@MainActivity)
+                .requestPinAppWidget(size.component(this@MainActivity), null, null)
             if (!asked) {
                 snackbar.showSnackbar(getString(R.string.add_manual))
                 return@launch
@@ -156,8 +208,8 @@ open class MainActivity : ComponentActivity() {
             // Xiaomi adds the widget without any feedback, so check for it ourselves
             repeat(10) {
                 delay(300)
-                widgets = readWidgets()
-                if (widgets.size > before) {
+                if (withContext(Dispatchers.IO) { widgetIds().any { it !in before } }) {
+                    refresh()
                     confirm()
                     snackbar.showSnackbar(getString(R.string.added))
                     return@launch
@@ -184,7 +236,7 @@ open class MainActivity : ComponentActivity() {
     private fun isXiaomi() = Build.MANUFACTURER.equals("xiaomi", ignoreCase = true)
 
     private fun openPermissions() {
-        pinHelp = false
+        dialog = null
         val appInfo = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
         try {
             startActivity(Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", packageName))
@@ -198,5 +250,13 @@ open class MainActivity : ComponentActivity() {
     private companion object {
         const val SPLASH_MS = 600 // long enough for the fan-out animation
         const val XIAOMI_SHORTCUT = 10017
+        const val STATE_DIALOG = "dialog"
+        const val STATE_WIDGET = "widget"
+
+        /** Outlives the activity, so closing the app does not stop a delete halfway. */
+        val background = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+        /** Widgets still being deleted; only used on the main thread. */
+        val deleting = mutableSetOf<Int>()
     }
 }

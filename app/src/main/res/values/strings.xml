@@ -27,7 +27,6 @@
     <string name="photo_discard">Discard changes?</string>
     <string name="photo_discard_yes">Discard</string>
     <string name="photo_discard_no">Keep editing</string>
-    <string name="photo_position">Photo %1$d</string>
     <string name="welcome_title">Put your photos on the home screen</string>
     <string name="widget_name">Widget %1$d</string>
     <string name="widget_pick">Choose photos</string>

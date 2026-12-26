@@ -11,13 +11,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +63,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,9 +77,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -81,7 +95,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import java.io.IOException
+import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 data class WidgetPhoto(val key: String, val crop: PhotoStore.Crop)
@@ -89,10 +106,11 @@ data class WidgetPhoto(val key: String, val crop: PhotoStore.Crop)
 /** [aspect] is width divided by height of the frame on the home screen. */
 data class WidgetPhotos(val id: Int, val name: String, val aspect: Float, val photos: List<WidgetPhoto>)
 
+/** [widgets] is null while the list is still being read: nothing is shown yet, so Welcome never flashes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    widgets: List<WidgetPhotos>,
+    widgets: List<WidgetPhotos>?,
     snackbar: SnackbarHostState,
     onAdd: () -> Unit,
     onView: (id: Int, key: String) -> Unit,
@@ -100,18 +118,24 @@ fun HomeScreen(
     onRename: (WidgetPhotos) -> Unit,
     onDelete: (WidgetPhotos) -> Unit,
 ) {
+    // In landscape the navigation buttons and the camera cutout are at the sides
+    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Scaffold(
+        contentWindowInsets = insets,
         topBar = {
-            TopAppBar(title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Logo(32.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.app_name))
-                }
-            })
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Logo(32.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.app_name))
+                    }
+                },
+                windowInsets = insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+            )
         },
         floatingActionButton = {
-            if (widgets.isNotEmpty()) {
+            if (!widgets.isNullOrEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = onAdd,
                     icon = { Icon(painterResource(R.drawable.ic_add), null) },
@@ -121,13 +145,18 @@ fun HomeScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { bars ->
+        if (widgets == null) return@Scaffold
+        val direction = LocalLayoutDirection.current
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(top = bars.calculateTopPadding()),
             contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = 8.dp,
+                start = bars.calculateStartPadding(direction) + 16.dp,
+                end = bars.calculateEndPadding(direction) + 16.dp,
+                top = 8.dp,
                 bottom = bars.calculateBottomPadding() + if (widgets.isEmpty()) 16.dp else 96.dp, // room for the Add button
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (widgets.isEmpty()) {
                 item { Welcome(onAdd) }
@@ -170,6 +199,8 @@ private fun Welcome(onAdd: () -> Unit) {
     }
 }
 
+private val MAX_CONTENT_WIDTH = 840.dp
+
 @Composable
 private fun WidgetCard(
     widget: WidgetPhotos,
@@ -179,6 +210,7 @@ private fun WidgetCard(
     onDelete: () -> Unit,
 ) {
     Card(
+        modifier = Modifier.widthIn(max = MAX_CONTENT_WIDTH).fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
     ) {
@@ -211,12 +243,14 @@ private fun WidgetCard(
 /** All photos of a widget, sized to fit the width exactly so none is cut off. */
 @Composable
 private fun PhotoGrid(widget: WidgetPhotos, onView: (Int, String) -> Unit) {
-    val columns = when {
+    val phoneColumns = when {
         widget.aspect > 1.4f -> 2
         widget.aspect > 0.75f -> 3
         else -> 4
     }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+        // On wide screens add columns instead of blowing up the photos; phones in portrait stay below the next step
+        val columns = max(phoneColumns, (phoneColumns * (maxWidth / PHONE_GRID_WIDTH)).toInt())
         val width = (maxWidth - TILE_GAP * (columns - 1)) / columns
         val tile = DpSize(width, width / widget.aspect)
         Column(verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
@@ -224,7 +258,9 @@ private fun PhotoGrid(widget: WidgetPhotos, onView: (Int, String) -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
                     photos.forEachIndexed { column, photo ->
                         key(photo.key) {
-                            val description = stringResource(R.string.photo_position, row * columns + column + 1)
+                            val description = stringResource(
+                                R.string.photo_of, row * columns + column + 1, widget.photos.size,
+                            )
                             PhotoTile(photo, tile, description) { onView(widget.id, photo.key) }
                         }
                     }
@@ -271,13 +307,17 @@ private fun MoreMenu(onRename: () -> Unit, onDelete: () -> Unit) {
 private fun PhotoTile(photo: WidgetPhoto, tile: DpSize, description: String, onClick: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val pixels = with(LocalDensity.current) { IntSize(tile.width.roundToPx(), tile.height.roundToPx()) }
-    val image by produceState<ImageBitmap?>(null, photo, pixels) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                PhotoStore.render(PhotoStore.load(context, photo.key), photo.crop, pixels.width, pixels.height, 0f)
-                    .asImageBitmap()
-            } catch (_: IOException) {
-                null
+    // [photo] includes the crop, so changing only the crop also loads the tile again
+    val image by produceState<Result<ImageBitmap>?>(null, photo, pixels) {
+        value = tileLoads.withPermit {
+            withContext(Dispatchers.IO) {
+                try {
+                    Result.success(
+                        PhotoWidget.cut(context, photo.key, pixels.width, pixels.height, 0f).asImageBitmap(),
+                    )
+                } catch (e: IOException) {
+                    Result.failure(e)
+                }
             }
         }
     }
@@ -285,17 +325,30 @@ private fun PhotoTile(photo: WidgetPhoto, tile: DpSize, description: String, onC
         Modifier.size(tile)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .clickable(onClickLabel = description, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
     ) {
-        image?.let { Image(it, description, Modifier.fillMaxSize()) }
+        image?.onSuccess { Image(it, null, Modifier.fillMaxSize()) }?.onFailure {
+            Icon(
+                painterResource(R.drawable.ic_photo), null, Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
+/** Decoding is heavy on memory, so all tiles in the app share a few slots. */
+private val tileLoads = Semaphore(3)
+
 private val TILE_GAP = 8.dp
+private val PHONE_GRID_WIDTH = 360.dp
 
 @Composable
 fun RenameDialog(name: String, onClose: () -> Unit, onSave: (String) -> Unit) {
-    var text by remember { mutableStateOf(TextFieldValue(name, TextRange(0, name.length))) }
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(name, TextRange(0, name.length)))
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(

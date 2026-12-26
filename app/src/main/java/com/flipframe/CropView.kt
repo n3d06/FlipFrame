@@ -7,11 +7,15 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Bundle
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -41,6 +45,7 @@ class CropView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private var initial = PhotoStore.Crop.whole(0)
     private var touching = false
     private var edited = false // onEdit was already called for this gesture
+    private var changed = false // the user moved this photo since setPhoto
     private var aspect = 1f
     private var scale = 1f
     private var photoX = 0f // photo position relative to the frame corner
@@ -75,12 +80,15 @@ class CropView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         this.photo = photo
         this.initial = crop
         this.aspect = aspect
+        changed = false
+        edited = false // a gesture still going on now edits the new photo
         reset()
         invalidate()
     }
 
     fun crop(): PhotoStore.Crop {
         val photo = photo ?: return initial
+        if (frame.isEmpty) return initial // not laid out yet
         val w = photo.width * scale
         val h = photo.height * scale
         return PhotoStore.Crop(
@@ -88,12 +96,15 @@ class CropView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         )
     }
 
-    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) = reset()
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
+        if (changed) initial = crop() // still measured with the old frame
+        reset()
+    }
 
     private fun reset() {
         val photo = photo ?: return
-        if (width == 0) return
-        val margin = 28 * density
+        if (width == 0 || height == 0) return
+        val margin = min(28 * density, min(width, height) / 10f) // a small window keeps most of its room for the photo
         val w = min(width - 2 * margin, (height - 2 * margin) * aspect)
         val h = w / aspect
         frame.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
@@ -122,15 +133,65 @@ class CropView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         if (edited) return
         edited = true
         onEdit()
+        changed = true
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (photo == null) return false
+        if (photo == null || !isEnabled) {
+            touching = false
+            invalidate()
+            return false
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) edited = false
         pinch.onTouchEvent(event)
         drag.onTouchEvent(event)
         touching = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
         invalidate()
+        return true
+    }
+
+    // ---- TalkBack
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (photo == null || !isEnabled) return
+        // The string's resource id doubles as the action id: it is unique and in the range Android allows
+        for (label in intArrayOf(
+            R.string.zoom_in, R.string.zoom_out,
+            R.string.move_left, R.string.move_right, R.string.move_up, R.string.move_down,
+        )) info.addAction(AccessibilityAction(label, context.getString(label)))
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean = when (action) {
+        R.string.zoom_in -> nudge(ZOOM_STEP, 0f, 0f)
+        R.string.zoom_out -> nudge(1 / ZOOM_STEP, 0f, 0f)
+        R.string.move_left -> nudge(1f, -MOVE_STEP, 0f)
+        R.string.move_right -> nudge(1f, MOVE_STEP, 0f)
+        R.string.move_up -> nudge(1f, 0f, -MOVE_STEP)
+        R.string.move_down -> nudge(1f, 0f, MOVE_STEP)
+        else -> super.performAccessibilityAction(action, arguments)
+    }
+
+    /** Zooms around the center and moves the photo by a fraction of the frame. False if it is already at the limit. */
+    private fun nudge(zoom: Float, dx: Float, dy: Float): Boolean {
+        val photo = photo ?: return false
+        if (!isEnabled || frame.isEmpty) return false
+        val cover = cover()
+        val next = if (zoom == 1f) scale else (scale * zoom).coerceIn(cover, cover * MAX_ZOOM)
+        val k = next / scale
+        val halfW = frame.width() / 2
+        val halfH = frame.height() / 2
+        val x = PhotoStore.clamp(
+            halfW - (halfW - photoX) * k + dx * frame.width(), frame.width() - photo.width * next,
+        )
+        val y = PhotoStore.clamp(
+            halfH - (halfH - photoY) * k + dy * frame.height(), frame.height() - photo.height * next,
+        )
+        if (abs(k - 1) < 0.001f && abs(x - photoX) < 0.5f && abs(y - photoY) < 0.5f) return false // no empty undo step
+        edited = false // every action is its own step
+        startEdit()
+        place(next, x, y)
+        Haptics.tick(this)
         return true
     }
 
@@ -153,5 +214,7 @@ class CropView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     private companion object {
         const val MAX_ZOOM = 8f
+        const val ZOOM_STEP = 1.25f
+        const val MOVE_STEP = 0.1f // of the frame
     }
 }

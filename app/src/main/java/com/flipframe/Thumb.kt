@@ -26,12 +26,19 @@ object Thumb {
             setBackgroundResource(R.drawable.thumb)
             foreground = context.getDrawable(R.drawable.thumb_border)
             clipToOutline = true
-            contentDescription = context.getString(R.string.photo_position, position + 1)
         }
         strip.addView(thumb, position, LinearLayout.LayoutParams(size, size).apply {
             marginEnd = (8 * density).roundToInt()
         })
         return thumb
+    }
+
+    /** Labels every thumbnail with its place. Call after the strip changed. */
+    fun number(strip: LinearLayout) {
+        val thumbs = List(strip.childCount) { strip.getChildAt(it) }.filter { it.tag is String } // not the + button
+        thumbs.forEachIndexed { index, thumb ->
+            thumb.contentDescription = strip.context.getString(R.string.photo_of, index + 1, thumbs.size)
+        }
     }
 
     /** The copy that follows the finger while dragging. Android's default one loses the rounded corners. */

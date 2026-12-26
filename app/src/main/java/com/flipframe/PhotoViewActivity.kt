@@ -11,6 +11,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlin.math.max
@@ -57,9 +58,12 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
             startActivityForResult(edit, EDIT)
         }
 
-        val first = max(0, keys.indexOf(intent.getStringExtra(PhotoWidget.EXTRA_PHOTO)))
+        // Recreated, such as after an edit: stay on the photo being viewed, if it still exists
+        val viewed = state?.getString(PhotoWidget.EXTRA_PHOTO)?.takeIf { it in keys }
+        val first = max(0, keys.indexOf(viewed ?: intent.getStringExtra(PhotoWidget.EXTRA_PHOTO)))
         pager.start(keys.size, first, this)
         if (keys.size > 1) keys.indices.forEach(::addThumb)
+        Thumb.number(strip)
         onPageChanged(first)
     }
 
@@ -68,6 +72,11 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
         thumb.setOnClickListener { pager.goTo(index) }
         val side = (THUMB * 2 * resources.displayMetrics.density).roundToInt()
         load(keys[index], side, thumb::setImageBitmap)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        if (keys.isNotEmpty()) out.putString(PhotoWidget.EXTRA_PHOTO, keys[pager.index])
     }
 
     /** Photos and buttons never cover the status bar; the bottom buttons avoid the navigation bar. */
@@ -97,17 +106,25 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
         if (request == EDIT && result == RESULT_OK) recreate() // the list of photos may have changed
     }
 
-    private fun load(key: String, maxSide: Int, show: (Bitmap) -> Unit) = worker.execute {
-        try {
-            val photo = PhotoStore.load(this, key, maxSide)
-            runOnUiThread { show(photo) }
-        } catch (e: IOException) {
-            Log.w("PhotoView", "Cannot read photo $key", e)
+    private fun load(key: String, maxSide: Int, show: (Bitmap) -> Unit, failed: () -> Unit = {}) {
+        if (worker.isShutdown) return // the pager's last animation can end after onDestroy
+        worker.execute {
+            try {
+                val photo = PhotoStore.load(this, key, maxSide)
+                runOnUiThread { if (!isDestroyed) show(photo) }
+            } catch (e: IOException) {
+                Log.w("PhotoView", "Cannot read photo $key", e)
+                runOnUiThread { if (!isDestroyed) failed() }
+            }
         }
     }
 
-    override fun onNeedPhoto(index: Int) =
-        load(keys[index], PhotoStore.MAX_SIDE) { pager.setPhoto(index, it) }
+    override fun onNeedPhoto(index: Int) = load(
+        keys[index], PhotoStore.MAX_SIDE, { pager.setPhoto(index, it) },
+    ) {
+        // Neighbors are loaded early; the pager asks again, and this shows, once such a photo is on screen
+        if (index == pager.index) Toast.makeText(this, R.string.photo_error, Toast.LENGTH_LONG).show()
+    }
 
     override fun onPageChanged(index: Int) {
         findViewById<TextView>(R.id.counter).apply {
@@ -143,6 +160,6 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
 
     private companion object {
         const val EDIT = 1
-        const val THUMB = 44
+        const val THUMB = 48
     }
 }

@@ -7,12 +7,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.Bundle
 import android.util.AttributeSet
 import android.util.SparseArray
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import android.view.animation.DecelerateInterpolator
 import android.widget.OverScroller
 import kotlin.math.abs
@@ -79,6 +82,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         this.count = count
         this.index = index
         this.listener = listener
+        describe()
         loadAround()
     }
 
@@ -111,6 +115,33 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         for (i in intArrayOf(index, index + 1, index - 1)) {
             if (i in 0 until count && photos[i] == null) listener.onNeedPhoto(i)
         }
+    }
+
+    // ---- TalkBack
+
+    /** The view is a live region (see photo_view.xml), so a new position is also spoken. */
+    private fun describe() {
+        contentDescription = context.getString(R.string.photo_of, index + 1, count)
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.isScrollable = count > 1
+        if (index < count - 1) info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
+        if (index > 0) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean = when (action) {
+        AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> step(1)
+        AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> step(-1)
+        else -> super.performAccessibilityAction(action, arguments)
+    }
+
+    private fun step(by: Int): Boolean {
+        finishAnimation() // it may still be about to change the index
+        if (index + by !in 0 until count) return false
+        goTo(index + by)
+        return true
     }
 
     // ---- Drawing
@@ -335,6 +366,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         panX = 0f
         panY = 0f
         angle = 0f
+        describe()
         loadAround()
         listener.onPageChanged(index)
         invalidate()

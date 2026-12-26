@@ -24,28 +24,28 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sin
 
-/** Xem ảnh: vuốt ngang đổi ảnh, chụm hoặc chạm hai lần để phóng to, xoay hai ngón, kéo dọc để đóng. */
+/** Photo viewer: swipe to change photo, pinch or double tap to zoom, twist to rotate, drag vertically to close. */
 class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     interface Listener {
-        /** Cần ảnh này; gọi lại [setPhoto] khi đọc xong. */
+        /** This photo is needed; call [setPhoto] once it is loaded. */
         fun onNeedPhoto(index: Int)
         fun onPageChanged(index: Int)
         fun onTap()
 
-        /** Đang kéo dọc: 0 là đứng yên, 1 là đã rời hẳn. */
+        /** Vertical drag: 0 is at rest, 1 is fully gone. */
         fun onDrag(progress: Float)
         fun onDismiss()
     }
 
-    /** Cử chỉ hiện tại đang làm gì, chọn một lần rồi giữ. */
+    /** What the current gesture does; chosen once, then kept. */
     private enum class Mode { NONE, PAN, PAGE, DROP }
 
     var index = 0
         private set
 
     private val density = resources.displayMetrics.density
-    private val closeSpeed = 1000 * density // hất đủ mạnh mới đóng
+    private val closeSpeed = 1000 * density // only a firm fling closes
     private val gap = 16 * density
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val photos = SparseArray<Bitmap>()
@@ -55,17 +55,17 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         override fun onScale(d: ScaleGestureDetector): Boolean {
             if (mode != Mode.PAN) return false
             val next = (zoom * d.scaleFactor).coerceIn(0.7f, MAX_ZOOM)
-            if (next == MAX_ZOOM && zoom < MAX_ZOOM) Haptics.tick(this@PhotoPager) // hết cỡ
+            if (next == MAX_ZOOM && zoom < MAX_ZOOM) Haptics.tick(this@PhotoPager) // reached the limit
             zoomTo(next, d.focusX, d.focusY)
             return true
         }
-    }).apply { isQuickScaleEnabled = false } // chạm hai lần đã dùng để phóng to
+    }).apply { isQuickScaleEnabled = false } // double tap already zooms
 
     private lateinit var listener: Listener
     private var count = 0
-    private var dropY = 0f // độ lệch khi đang kéo dọc để đóng
-    private var pageX = 0f // độ lệch khi đang vuốt sang ảnh khác
-    private var zoom = 1f // 1 = vừa màn hình
+    private var dropY = 0f // offset while dragging to close
+    private var pageX = 0f // offset while swiping to another photo
+    private var zoom = 1f // 1 = fits the screen
     private var panX = 0f
     private var panY = 0f
     private var angle = 0f
@@ -83,7 +83,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
     }
 
     fun setPhoto(i: Int, photo: Bitmap) {
-        if (abs(i - index) > 1) return // đã vuốt đi xa
+        if (abs(i - index) > 1) return // already swiped far away
         photo.setHasMipMap(true)
         photos.put(i, photo)
         invalidate()
@@ -113,7 +113,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         }
     }
 
-    // ---- Vẽ
+    // ---- Drawing
 
     override fun onDraw(canvas: Canvas) {
         for (i in index - 1..index + 1) {
@@ -124,7 +124,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
             if (i == index) {
                 canvas.translate(width / 2f + x + panX, height / 2f + panY + dropY)
                 canvas.rotate(angle)
-                val scale = fit(photo, angle) * zoom * (1 - 0.3f * dropProgress()) // nhỏ dần theo tay kéo
+                val scale = fit(photo, angle) * zoom * (1 - 0.3f * dropProgress()) // shrinks as it is dragged
                 canvas.scale(scale, scale)
             } else {
                 canvas.translate(width / 2f + x, height / 2f)
@@ -181,7 +181,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         invalidate()
     }
 
-    // ---- Chạm
+    // ---- Touch
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
@@ -192,7 +192,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
             rotating = false
             mode = Mode.NONE
         } else if (action == MotionEvent.ACTION_POINTER_DOWN && mode == Mode.NONE) {
-            mode = Mode.PAN // hai ngón: phóng to, xoay, di chuyển
+            mode = Mode.PAN // two fingers: zoom, rotate, move
         }
         pinch.onTouchEvent(event)
         turn(event, action)
@@ -233,12 +233,12 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
                 }
                 Mode.PAGE -> {
                     val end = (index == 0 && pageX - dx > 0) || (index == count - 1 && pageX - dx < 0)
-                    pageX -= if (end) dx * 0.35f else dx // hết ảnh thì kéo nặng tay
+                    pageX -= if (end) dx * 0.35f else dx // resist at the first and last photo
                 }
                 else -> {
                     val before = farEnough()
                     drop(dropY - dy)
-                    if (farEnough() != before) Haptics.tick(this@PhotoPager) // qua mức thả tay là đóng
+                    if (farEnough() != before) Haptics.tick(this@PhotoPager) // crossed the point where letting go closes
                 }
             }
             invalidate()
@@ -248,7 +248,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         private fun choose(dx: Float, dy: Float): Mode {
             val sideways = abs(dx) > abs(dy)
             if (zoom <= 1.01f) return if (sideways) Mode.PAGE else Mode.DROP
-            // Đang phóng to: chỉ sang ảnh khác khi đã chạm mép mà vẫn kéo tiếp
+            // While zoomed in, only change photo when dragging past the edge
             val atEdge = abs(panX - dx) > maxPanX(zoom) + 0.5f
             return if (sideways && atEdge) Mode.PAGE else Mode.PAN
         }
@@ -300,7 +300,7 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
         }
     }
 
-    /** Nhấc tay: sang ảnh khác hoặc trả về chỗ cũ, và đưa góc xoay về bội số của 90°. */
+    /** Finger up: change photo or spring back, and snap the rotation to a multiple of 90°. */
     private fun settle() {
         if (dropY != 0f) {
             val from = dropY
@@ -389,6 +389,6 @@ class PhotoPager(context: Context, attrs: AttributeSet?) : View(context, attrs) 
     private companion object {
         const val MAX_ZOOM = 6f
         const val DOUBLE_TAP_ZOOM = 2.5f
-        const val ROTATE_START = 12f // độ, để chụm phóng to không vô tình xoay
+        const val ROTATE_START = 12f // degrees, so a pinch does not rotate by accident
     }
 }

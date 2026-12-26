@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Xem ảnh của widget, nằm gọn dưới thanh trạng thái. Chạm một cái để ẩn hoặc hiện các nút. */
+/** Shows the widget's photos below the status bar. Tap once to hide or show the buttons. */
 class PhotoViewActivity : Activity(), PhotoPager.Listener {
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -52,7 +52,7 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
         findViewById<View>(R.id.edit).setOnClickListener {
             Haptics.click(it)
             val edit = PhotoWidget.intent(this, PhotoEditActivity::class.java, id)
-                .setFlags(0) // cùng chồng màn hình, để sửa xong quay lại đây
+                .setFlags(0) // same task, so finishing the edit returns here
                 .putExtra(PhotoWidget.EXTRA_PHOTO, keys[pager.index])
             startActivityForResult(edit, EDIT)
         }
@@ -70,8 +70,8 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
         load(keys[index], side, thumb::setImageBitmap)
     }
 
-    /** Ảnh và nút không bao giờ đè lên thanh trạng thái; các nút dưới tránh thanh điều hướng. */
-    @Suppress("DEPRECATION") // nhánh cho Android 10 trở xuống
+    /** Photos and buttons never cover the status bar; the bottom buttons avoid the navigation bar. */
+    @Suppress("DEPRECATION") // branch for Android 10 and older
     private fun keepClearOfBars() {
         val content = findViewById<View>(R.id.content)
         val bottom = findViewById<View>(R.id.bottom)
@@ -92,9 +92,9 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
         }
     }
 
-    @Deprecated("Activity thuần của Android chỉ có cách này")
+    @Deprecated("The only way in a plain Activity")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
-        if (request == EDIT && result == RESULT_OK) recreate() // danh sách ảnh có thể đã khác
+        if (request == EDIT && result == RESULT_OK) recreate() // the list of photos may have changed
     }
 
     private fun load(key: String, maxSide: Int, show: (Bitmap) -> Unit) = worker.execute {
@@ -102,7 +102,7 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
             val photo = PhotoStore.load(this, key, maxSide)
             runOnUiThread { show(photo) }
         } catch (e: IOException) {
-            Log.w("PhotoView", "Không đọc được ảnh $key", e)
+            Log.w("PhotoView", "Cannot read photo $key", e)
         }
     }
 
@@ -132,8 +132,8 @@ class PhotoViewActivity : Activity(), PhotoPager.Listener {
 
     override fun onDismiss() {
         finish()
-        @Suppress("DEPRECATION") // cách thay thế chỉ có từ Android 14
-        overridePendingTransition(0, 0) // ảnh đã trượt ra rồi
+        @Suppress("DEPRECATION") // the replacement only exists since Android 14
+        overridePendingTransition(0, 0) // the photo has already slid out
     }
 
     override fun onDestroy() {

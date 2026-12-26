@@ -86,7 +86,7 @@ import kotlinx.coroutines.withContext
 
 data class WidgetPhoto(val key: String, val crop: PhotoStore.Crop)
 
-/** [aspect] là rộng chia cao của khung ngoài màn hình chính. */
+/** [aspect] is width divided by height of the frame on the home screen. */
 data class WidgetPhotos(val id: Int, val name: String, val aspect: Float, val photos: List<WidgetPhoto>)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,7 +125,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize().padding(top = bars.calculateTopPadding()),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp, top = 8.dp,
-                bottom = bars.calculateBottomPadding() + if (widgets.isEmpty()) 16.dp else 96.dp, // chừa nút Thêm
+                bottom = bars.calculateBottomPadding() + if (widgets.isEmpty()) 16.dp else 96.dp, // room for the Add button
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -140,7 +140,7 @@ fun HomeScreen(
     }
 }
 
-/** Hình trong icon app chỉ chiếm phần giữa, nên vẽ to hơn khung rồi canh giữa. */
+/** The artwork only fills the middle of the app icon, so draw it larger than the box and center it. */
 @Composable
 private fun Logo(size: Dp) {
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
@@ -208,7 +208,7 @@ private fun WidgetCard(
     }
 }
 
-/** Mọi ảnh của widget, xếp vừa khít bề ngang nên không ảnh nào bị cắt. */
+/** All photos of a widget, sized to fit the width exactly so none is cut off. */
 @Composable
 private fun PhotoGrid(widget: WidgetPhotos, onView: (Int, String) -> Unit) {
     val columns = when {
@@ -266,7 +266,7 @@ private fun MoreMenu(onRename: () -> Unit, onDelete: () -> Unit) {
     }
 }
 
-/** Ảnh cắt đúng phần đã căn và đúng tỉ lệ khung, giống hệt ngoài màn hình chính. */
+/** A photo cropped and proportioned exactly as it looks on the home screen. */
 @Composable
 private fun PhotoTile(photo: WidgetPhoto, tile: DpSize, description: String, onClick: () -> Unit) {
     val context = LocalContext.current.applicationContext
@@ -373,7 +373,7 @@ private fun SizeOption(size: WidgetSize, modifier: Modifier, onClick: () -> Unit
     }
 }
 
-/** Lưới 4 × 4 ô của màn hình chính, phần widget chiếm được tô đậm. */
+/** A 4 × 4 home screen grid with the cells the widget takes up filled in. */
 @Composable
 private fun SizePicture(size: WidgetSize) {
     val filled = MaterialTheme.colorScheme.primary

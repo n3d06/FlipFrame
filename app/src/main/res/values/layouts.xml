@@ -1,5 +1,5 @@
 <resources>
-    <!-- Cùng một giao diện nhưng khác mã, để launcher buộc phải dựng mới (xem PhotoWidget) -->
+    <!-- The same layout under different ids, to make the launcher build a new one (see PhotoWidget) -->
     <item name="photo_stack_0" type="layout">@layout/photo_stack</item>
     <item name="photo_stack_1" type="layout">@layout/photo_stack</item>
     <item name="photo_stack_2" type="layout">@layout/photo_stack</item>

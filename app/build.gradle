@@ -23,7 +23,7 @@ android {
             minifyEnabled = true
             shrinkResources = true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
-            // Ký bằng khóa debug của máy build để cài đè được lên bản đang dùng
+            // Signed with this computer's debug key, so it installs over the version in use
             signingConfig = signingConfigs.debug
         }
     }

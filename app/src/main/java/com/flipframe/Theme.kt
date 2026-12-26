@@ -7,7 +7,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Nền trùng màu splash (values/colors.xml) để lúc mở app không bị chớp
+// The background matches the splash color (values/colors.xml) so the app opens without a flash
 private val Light = lightColorScheme(
     primary = Color(0xFF0B57D0),
     onPrimary = Color.White,

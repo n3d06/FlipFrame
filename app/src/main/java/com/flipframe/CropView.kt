@@ -15,10 +15,10 @@ import android.view.View
 import kotlin.math.max
 import kotlin.math.min
 
-/** Kéo và chụm hai ngón để căn ảnh trong khung đúng tỉ lệ của widget. */
+/** Drag and pinch to position a photo inside a frame with the widget's aspect ratio. */
 class CropView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
-    /** Gọi một lần mỗi cử chỉ, ngay trước khi vùng căn bắt đầu đổi. */
+    /** Called once per gesture, just before the crop starts to change. */
     var onEdit: () -> Unit = {}
 
     private val density = resources.displayMetrics.density
@@ -40,10 +40,10 @@ class CropView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
     private var photo: Bitmap? = null
     private var initial = PhotoStore.Crop.whole(0)
     private var touching = false
-    private var edited = false // cử chỉ này đã báo onEdit
+    private var edited = false // onEdit was already called for this gesture
     private var aspect = 1f
     private var scale = 1f
-    private var photoX = 0f // vị trí ảnh so với góc khung
+    private var photoX = 0f // photo position relative to the frame corner
     private var photoY = 0f
 
     private val drag = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -61,7 +61,7 @@ class CropView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
             val cover = cover()
             val next = (scale * d.scaleFactor).coerceIn(cover, cover * MAX_ZOOM)
             val limit = next == cover || next == cover * MAX_ZOOM
-            if (limit && next != scale) Haptics.tick(this@CropView) // hết cỡ
+            if (limit && next != scale) Haptics.tick(this@CropView) // reached the limit
             val k = next / scale
             val fx = d.focusX - frame.left
             val fy = d.focusY - frame.top

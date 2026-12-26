@@ -24,7 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Trang chính: quản lý các widget ảnh đang có trên màn hình chính và thêm widget mới. */
+/** Home page: manages the photo widgets on the home screen and adds new ones. */
 open class MainActivity : ComponentActivity() {
 
     private var widgets by mutableStateOf(emptyList<WidgetPhotos>())
@@ -83,7 +83,7 @@ open class MainActivity : ComponentActivity() {
         widgets = readWidgets()
     }
 
-    /** Mã các widget đang đặt; bản thử nghiệm thay bằng widget mẫu. */
+    /** Ids of the placed widgets; tests override this with sample widgets. */
     protected open fun widgetIds(): IntArray = WidgetSize.placedIds(this)
 
     private fun readWidgets() = widgetIds().sorted().filterNot { PhotoStore.isHidden(this, it) }.mapIndexed { index, id ->
@@ -119,12 +119,12 @@ open class MainActivity : ComponentActivity() {
         click()
         startActivity(
             PhotoWidget.intent(this, activity, id)
-                .setFlags(0) // cùng chồng màn hình, để đóng xong quay lại đây
+                .setFlags(0) // same task, so closing returns here
                 .putExtra(PhotoWidget.EXTRA_PHOTO, key),
         )
     }
 
-    /** Hệ thống gỡ splash khi app vẽ khung hình đầu tiên, nên hoãn khung hình đó một chút. */
+    /** The system removes the splash on the app's first frame, so hold that frame back briefly. */
     private fun holdSplash() {
         val content = findViewById<View>(android.R.id.content)
         val end = SystemClock.uptimeMillis() + SPLASH_MS
@@ -152,8 +152,8 @@ open class MainActivity : ComponentActivity() {
                 snackbar.showSnackbar(getString(R.string.add_manual))
                 return@launch
             }
-            if (!isXiaomi()) return@launch // hệ thống tự hiện hộp xác nhận, xong thì onResume cập nhật
-            // Máy Xiaomi thêm mà không báo gì, nên tự xem widget mới đã có chưa
+            if (!isXiaomi()) return@launch // the system shows its own dialog, then onResume refreshes the list
+            // Xiaomi adds the widget without any feedback, so check for it ourselves
             repeat(10) {
                 delay(300)
                 widgets = readWidgets()
@@ -167,17 +167,17 @@ open class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Máy Xiaomi chặn ngầm việc thêm ra màn hình chính cho đến khi bật quyền "Lối tắt màn hình chính". */
+    /** Xiaomi silently blocks pinning until the "Home screen shortcuts" permission is allowed. */
     private fun pinBlocked(): Boolean {
         if (!isXiaomi()) return false
         return try {
-            // Quyền riêng của Xiaomi, Android không có hàm công khai để hỏi
+            // Xiaomi's own permission; Android has no public API to query it
             val mode = AppOpsManager::class.java
                 .getMethod("checkOpNoThrow", Integer.TYPE, Integer.TYPE, String::class.java)
                 .invoke(getSystemService(AppOpsManager::class.java), XIAOMI_SHORTCUT, Process.myUid(), packageName)
             mode != AppOpsManager.MODE_ALLOWED
         } catch (_: ReflectiveOperationException) {
-            false // không hỏi được thì cứ thử thêm
+            false // cannot tell, so just try
         }
     }
 
@@ -196,7 +196,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val SPLASH_MS = 600 // đủ cho hiệu ứng xòe ảnh chạy hết
+        const val SPLASH_MS = 600 // long enough for the fan-out animation
         const val XIAOMI_SHORTCUT = 10017
     }
 }

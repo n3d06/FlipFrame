@@ -12,7 +12,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** Cấp từng ảnh đã cắt sẵn cho chồng ảnh trên màn hình chính. */
+/** Provides the pre-cut photos for the stack on the home screen. */
 class PhotoStackService : RemoteViewsService() {
 
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(
@@ -25,7 +25,7 @@ class PhotoStackService : RemoteViewsService() {
         private var width = 0
         private var height = 0
         private var radius = 0f
-        private var dpi = 0 // ảnh bị giảm nét thì ghi mật độ thấp hơn, để vẫn hiện đúng cỡ
+        private var dpi = 0 // a downscaled photo gets a lower density, so it still shows at full size
 
         override fun onCreate() = Unit
 
@@ -50,13 +50,13 @@ class PhotoStackService : RemoteViewsService() {
                 val photo = PhotoWidget.cut(context, key, width, height, radius).apply { density = dpi }
                 views.setImageViewBitmap(R.id.image, photo)
             } catch (e: IOException) {
-                Log.w("PhotoStack", "Không đọc được ảnh $key", e)
+                Log.w("PhotoStack", "Cannot read photo $key", e)
             }
             views.setOnClickFillInIntent(R.id.image, Intent().putExtra(PhotoWidget.EXTRA_PHOTO, key))
             return views
         }
 
-        /** StackView vuốt lên là lùi vị trí, nên xếp ngược để vuốt lên ra ảnh kế tiếp. */
+        /** Swiping up in a StackView goes back one position, so reverse the order to get the next photo. */
         private fun keyAt(position: Int): String? =
             if (position < keys.size) keys[(keys.size - position) % keys.size] else null
 
@@ -69,8 +69,8 @@ class PhotoStackService : RemoteViewsService() {
     }
 
     private companion object {
-        /** Hệ thống giới hạn tổng bộ nhớ ảnh của một widget; vượt mức này thì giảm độ nét. */
+        /** The system limits the bitmap memory of one widget; above this, reduce sharpness. */
         const val MAX_BYTES = 12f * 1024 * 1024
-        const val CARD = 0.9f // StackView chừa 10% cho mép các ảnh phía sau
+        const val CARD = 0.9f // StackView keeps 10% for the edges of the photos behind
     }
 }

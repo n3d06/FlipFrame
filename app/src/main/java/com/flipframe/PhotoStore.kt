@@ -18,20 +18,20 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Ảnh của từng widget, thu gọn và cất trong bộ nhớ riêng của app, kèm vùng đã căn.
- * Mỗi ảnh có một khóa; danh sách khóa của widget giữ thứ tự lật.
+ * The photos of each widget, downscaled and kept in the app's private storage, with their crops.
+ * Each photo has a key; the widget's list of keys holds the flip order.
  */
 object PhotoStore {
 
     const val MAX_SIDE = 2048
 
     /**
-     * Vùng nhìn thấy sau khi xoay, tính theo tỉ lệ của ảnh nên không phụ thuộc cỡ widget.
-     * [turn] là số lần xoay 90° theo chiều kim đồng hồ.
+     * The visible area after rotation, as fractions of the photo, so it does not depend on widget size.
+     * [turn] is the number of clockwise 90° rotations.
      */
     data class Crop(val centerX: Float, val centerY: Float, val width: Float, val turn: Int) {
         companion object {
-            /** Cả tấm ảnh, căn giữa. */
+            /** The whole photo, centered. */
             fun whole(turn: Int) = Crop(0.5f, 0.5f, 1f, turn)
         }
     }
@@ -40,7 +40,7 @@ object PhotoStore {
         prefs(context).getString("$id.list", null).orEmpty().split(",")
             .filter { it.isNotEmpty() && file(context, it).exists() }
 
-    /** Đọc ảnh vừa chọn, tự xoay đúng chiều và thu về tối đa 2048 px. */
+    /** Reads a picked photo, upright and at most 2048 px. */
     @Throws(IOException::class)
     fun read(resolver: ContentResolver, uri: Uri): Bitmap =
         decode(ImageDecoder.createSource(resolver, uri), MAX_SIDE)
@@ -62,11 +62,11 @@ object PhotoStore {
             decoder.setTargetSize(max(1, (w * scale).roundToInt()), max(1, (h * scale).roundToInt()))
         }
 
-    /** Cất ảnh mới; chưa thuộc widget cho đến khi [commit]. */
+    /** Stores a new photo; it does not belong to the widget until [commit]. */
     @Throws(IOException::class)
     fun add(context: Context, id: Int, photo: Bitmap): String {
         val key = "${id}_${System.nanoTime().toString(16)}"
-        @Suppress("DEPRECATION") // WEBP_LOSSY chỉ có từ Android 11
+        @Suppress("DEPRECATION") // WEBP_LOSSY only exists since Android 11
         file(context, key).outputStream().use { photo.compress(Bitmap.CompressFormat.WEBP, 95, it) }
         return key
     }
@@ -84,7 +84,7 @@ object PhotoStore {
         prune(context, id)
     }
 
-    /** Xóa ảnh không còn trong danh sách: ảnh đã bỏ, hoặc mới thêm mà không bấm Xong. */
+    /** Deletes photos that are not in the list: removed, or added without tapping Done. */
     fun prune(context: Context, id: Int) = deleteExcept(context, id, keys(context, id))
 
     fun deleteAll(context: Context, id: Int) {
@@ -92,15 +92,15 @@ object PhotoStore {
         prefs(context).edit().remove("$id.list").remove("$id.name").remove("$id.hidden").apply()
     }
 
-    /** Tên người dùng đặt cho widget, hoặc null. */
+    /** The name the user gave the widget, or null. */
     fun name(context: Context, id: Int): String? = prefs(context).getString("$id.name", null)
 
     fun rename(context: Context, id: Int, name: String) =
         prefs(context).edit().putString("$id.name", name.trim().ifEmpty { null }).apply()
 
     /**
-     * Xóa ảnh và ẩn widget khỏi app. Android không cho app gỡ khung widget ngoài màn hình chính; nếu người
-     * dùng chọn lại ảnh cho khung đó thì nó hiện lại (xem [commit]).
+     * Deletes the photos and hides the widget in the app. Android does not let an app remove a widget from the
+     * home screen; if the user picks photos for it again, it comes back (see [commit]).
      */
     fun hide(context: Context, id: Int) {
         deleteAll(context, id)
@@ -125,7 +125,7 @@ object PhotoStore {
         Crop(getFloat("$key.x", 0.5f), getFloat("$key.y", 0.5f), getFloat("$key.w", 1f), getInt("$key.r", 0))
     }
 
-    /** Cắt sẵn ảnh đúng số điểm ảnh của widget, bo góc luôn, để launcher chỉ việc vẽ. */
+    /** Cuts the photo to the widget's exact pixels, rounded corners included, so the launcher only has to draw it. */
     fun render(photo: Bitmap, crop: Crop, width: Int, height: Int, radius: Float): Bitmap {
         val cover = max(width.toFloat() / photo.width, height.toFloat() / photo.height)
         val scale = max(cover, width / (crop.width * photo.width))
@@ -136,7 +136,7 @@ object PhotoStore {
                 clamp(height / 2f - crop.centerY * photo.height * scale, height - photo.height * scale),
             )
         }
-        photo.setHasMipMap(true) // thu nhỏ nhiều vẫn mịn
+        photo.setHasMipMap(true) // stays smooth when scaled down a lot
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
         }
@@ -145,10 +145,10 @@ object PhotoStore {
         return result
     }
 
-    /** Giữ ảnh luôn phủ kín khung: vị trí nằm giữa [lowest] (âm) và 0. */
+    /** Keeps the frame covered: the position stays between [lowest] (negative) and 0. */
     fun clamp(offset: Float, lowest: Float): Float = max(min(offset, 0f), min(lowest, 0f))
 
-    /** Số đếm tăng dần, nhớ cả khi app bị tắt. */
+    /** A counter that survives the app being killed. */
     @Synchronized
     fun nextTurn(context: Context): Int {
         val turn = (prefs(context).getInt("turn", 0) + 1) and 0xFFFF

@@ -1,27 +1,27 @@
 # FlipFrame
 
-Widget ảnh cho màn hình chính Android (9 trở lên), nhẹ và mượt.
+A light, smooth photo widget for the Android home screen (Android 9 and later).
 
-- Mỗi widget chứa tối đa 10 ảnh, vuốt lên hoặc xuống để lật
-- Chạm để xem ảnh to: phóng to, xoay, vuốt ngang đổi ảnh, kéo dọc để đóng
-- Sửa ảnh: căn khung, xoay, xóa, kéo để đổi thứ tự, hoàn tác từng bước
-- Trang chính quản lý mọi widget: chọn cỡ khi thêm, đổi tên, xóa
-- Không cần quyền nào: chọn ảnh bằng trình chọn của Android, app chỉ giữ bản sao của ảnh đã chọn
+- Up to 10 photos per widget; swipe up or down to flip through them
+- Tap to view: zoom, rotate, swipe to the next photo, drag vertically to close
+- Edit: crop, rotate, delete, drag to reorder, undo step by step
+- Manage every widget in the app: pick a size when adding, rename, delete
+- No permissions: photos come from Android's picker, and the app only keeps copies of the ones you choose
 
-## Cài đặt
+## Install
 
-Build rồi cài APK, mở app và bấm **Thêm widget**. Cũng có thể nhấn giữ màn hình chính, chọn Tiện ích rồi tìm "FlipFrame".
+Build and install the APK, open the app and tap **Add widget**. You can also touch and hold the home screen, tap Widgets and look for "FlipFrame".
 
-## Mã nguồn
+## Source
 
-Kotlin. Trang chính dùng Jetpack Compose và Material 3; widget dùng RemoteViews; trình xem và căn ảnh là view tự vẽ.
+Kotlin. The home page uses Jetpack Compose and Material 3, the widget uses RemoteViews, and the viewer and crop editor are custom views.
 
 ## Build
 
-Cần JDK 17 trở lên và Android SDK 37.1.
+Requires JDK 17 or later and Android SDK 37.1.
 
 ```
 ./gradlew assembleRelease
 ```
 
-APK nằm ở `app/build/outputs/apk/release/`, được ký bằng khóa debug của máy build.
+The APK is in `app/build/outputs/apk/release/`, signed with the build machine's debug key.

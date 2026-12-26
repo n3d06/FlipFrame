@@ -1,4 +1,4 @@
-<!-- Nét vẽ nằm giữa đường biên: bo 11dp + nửa nét 1dp = 12dp, khớp góc bo của ảnh (thumb.xml) -->
+<!-- The stroke is centered on the edge: 11dp radius + half of the 2dp stroke = 12dp, matching the photo (thumb.xml) -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <shape>

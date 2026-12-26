@@ -69,7 +69,7 @@
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
-        <!-- taskAffinity rỗng: đóng ảnh là về thẳng màn hình chính -->
+        <!-- Empty taskAffinity: closing a photo goes straight back to the home screen -->
         <activity
             android:name=".PhotoEditActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"

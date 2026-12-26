@@ -11,10 +11,10 @@ import android.widget.LinearLayout
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Ảnh nhỏ bo góc, có viền khi được chọn. Dùng chung cho trình xem và trình sửa. */
+/** A rounded thumbnail with a border when selected. Shared by the viewer and the editor. */
 object Thumb {
 
-    private const val RADIUS = 12 // như thumb.xml
+    private const val RADIUS = 12 // same as thumb.xml
 
     fun add(strip: LinearLayout, key: String, position: Int, sizeDp: Int): ImageView {
         val context = strip.context
@@ -34,7 +34,7 @@ object Thumb {
         return thumb
     }
 
-    /** Bản sao đi theo ngón tay khi kéo. Bản mặc định của Android bỏ mất phần bo góc. */
+    /** The copy that follows the finger while dragging. Android's default one loses the rounded corners. */
     fun shadow(thumb: View): View.DragShadowBuilder {
         val copy = Bitmap.createBitmap(thumb.width, thumb.height, Bitmap.Config.ARGB_8888)
         thumb.draw(Canvas(copy))
@@ -48,7 +48,7 @@ object Thumb {
         }
     }
 
-    /** Đánh dấu ảnh đang chọn và cuộn dải để nhìn thấy nó. */
+    /** Marks the selected photo and scrolls the strip to show it. */
     fun select(strip: LinearLayout, key: String) {
         for (i in 0 until strip.childCount) {
             val thumb = strip.getChildAt(i)

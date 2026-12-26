@@ -24,22 +24,22 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * Sửa bộ ảnh của một widget: thêm bằng trình chọn của hệ thống (không cần quyền), căn khung, xoay,
- * xóa, đổi thứ tự. Chỉ khi bấm Xong mới lưu.
+ * Edits the photos of one widget: add with the system picker (no permission needed), crop, rotate,
+ * delete and reorder. Nothing is saved until Done is tapped.
  */
 class PhotoEditActivity : Activity() {
 
-    /** Trạng thái ngay trước một thao tác. */
+    /** The state right before an action. */
     private class Step(val photos: Map<String, PhotoStore.Crop>, val current: String?, val dirty: Boolean)
 
     private val worker = Executors.newSingleThreadExecutor()
-    private var photos = LinkedHashMap<String, PhotoStore.Crop>() // theo thứ tự lật
+    private var photos = LinkedHashMap<String, PhotoStore.Crop>() // in flip order
     private var id = AppWidgetManager.INVALID_APPWIDGET_ID
-    private var current: String? = null // ảnh đang căn
-    private var moved = false // người dùng đã căn lại ảnh đang mở
-    private var dirty = false // có gì đó chưa lưu
-    private var adding = 0 // số ảnh đang được đọc vào
-    private val past = ArrayDeque<Step>() // để hoàn tác, mới nhất ở cuối
+    private var current: String? = null // photo being cropped
+    private var moved = false // the open photo was repositioned
+    private var dirty = false // there are unsaved changes
+    private var adding = 0 // photos still being read
+    private val past = ArrayDeque<Step>() // undo history, latest last
     private lateinit var cropView: CropView
     private lateinit var strip: LinearLayout
 
@@ -92,7 +92,7 @@ class PhotoEditActivity : Activity() {
 
     private fun resultIntent() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
 
-    // ---- Thêm ảnh
+    // ---- Add photos
 
     private fun room() = MAX_PHOTOS - photos.size - adding
 
@@ -104,7 +104,7 @@ class PhotoEditActivity : Activity() {
         }
         val pick = if (Build.VERSION.SDK_INT >= 33) {
             Intent(MediaStore.ACTION_PICK_IMAGES).apply {
-                if (room > 1) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, room) // chỉ nhận số từ 2
+                if (room > 1) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, room) // only accepts 2 or more
             }
         } else {
             Intent(Intent.ACTION_GET_CONTENT)
@@ -114,11 +114,11 @@ class PhotoEditActivity : Activity() {
         startActivityForResult(pick.setType("image/*"), PICK)
     }
 
-    @Deprecated("Activity thuần của Android chỉ có cách này")
+    @Deprecated("The only way in a plain Activity")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         val uris = if (result == RESULT_OK) uris(data) else emptyList()
         if (uris.isEmpty()) {
-            if (photos.isEmpty() && !dirty) finish() // bấm quay lại mà chưa chọn gì
+            if (photos.isEmpty() && !dirty) finish() // went back without picking anything
             return
         }
         var first = true
@@ -135,7 +135,7 @@ class PhotoEditActivity : Activity() {
                 runOnUiThread {
                     adding--
                     if (key != null) {
-                        if (first) remember() // cả lượt thêm là một bước
+                        if (first) remember() // one batch is one step
                         dirty = true
                         addPhoto(key, PhotoStore.Crop.whole(0))
                         if (first) select(key)
@@ -178,7 +178,7 @@ class PhotoEditActivity : Activity() {
         load(key, side) { strip.findViewWithTag<ImageView>(key)?.setImageBitmap(it) }
     }
 
-    // ---- Căn, xoay, xóa
+    // ---- Crop, rotate, delete
 
     private fun select(key: String) {
         if (key == current) return
@@ -192,13 +192,13 @@ class PhotoEditActivity : Activity() {
         moved = false
         load(key, PhotoStore.MAX_SIDE) { photo ->
             val crop = photos[key]
-            if (key != current || crop == null) return@load // đã chuyển sang ảnh khác
+            if (key != current || crop == null) return@load // another photo was selected meanwhile
             val (width, height) = PhotoWidget.size(this, id)
             cropView.setPhoto(photo, crop, width.toFloat() / height)
         }
     }
 
-    /** Ghi lại chỗ vừa căn; ảnh không động tới thì giữ nguyên số cũ. */
+    /** Stores the current crop; an untouched photo keeps its exact old values. */
     private fun keepCrop() {
         val key = current
         if (moved && key != null && key in photos) photos[key] = cropView.crop()
@@ -229,13 +229,13 @@ class PhotoEditActivity : Activity() {
         refresh()
     }
 
-    // ---- Đổi thứ tự
+    // ---- Reorder
 
     private fun reorder(event: DragEvent): Boolean {
         val thumb = event.localState as? View ?: return false
         when (event.action) {
             DragEvent.ACTION_DRAG_LOCATION -> {
-                val cell = strip.width / (photos.size + 1) // ô cuối là dấu +
+                val cell = strip.width / (photos.size + 1) // the last cell is the + button
                 val target = (event.x.toInt() / cell).coerceIn(0, photos.size - 1)
                 if (target != strip.indexOfChild(thumb)) {
                     strip.removeView(thumb)
@@ -260,9 +260,9 @@ class PhotoEditActivity : Activity() {
         return true
     }
 
-    // ---- Hoàn tác
+    // ---- Undo
 
-    /** Gọi ngay trước mỗi thao tác. Ảnh đã xóa vẫn còn trong máy cho đến khi lưu, nên lấy lại được. */
+    /** Call right before every action. Deleted photos stay on disk until saving, so they can come back. */
     private fun remember() {
         keepCrop()
         past.addLast(Step(LinkedHashMap(photos), current, dirty))
@@ -294,7 +294,7 @@ class PhotoEditActivity : Activity() {
         refresh()
     }
 
-    // ---- Lưu hoặc bỏ
+    // ---- Save or discard
 
     private fun refresh() {
         val any = photos.isNotEmpty()
@@ -332,8 +332,8 @@ class PhotoEditActivity : Activity() {
             .show()
     }
 
-    @SuppressLint("GestureBackNavigation") // chỉ cho Android 12 trở xuống; máy mới dùng callback ở onCreate
-    @Deprecated("Máy mới dùng callback ở onCreate")
+    @SuppressLint("GestureBackNavigation") // only for Android 12 and older; newer versions use the callback in onCreate
+    @Deprecated("Newer versions use the callback in onCreate")
     override fun onBackPressed() = leave()
 
     private fun save() {
@@ -355,7 +355,7 @@ class PhotoEditActivity : Activity() {
         worker.execute {
             try {
                 val photo = PhotoStore.load(this, key, maxSide, turn)
-                runOnUiThread { if (photos[key]?.turn == turn) show(photo) } // chưa bị xoay tiếp hay xóa
+                runOnUiThread { if (photos[key]?.turn == turn) show(photo) } // not rotated again or deleted meanwhile
             } catch (e: IOException) {
                 fail(e)
             }
@@ -363,13 +363,13 @@ class PhotoEditActivity : Activity() {
     }
 
     private fun fail(e: Exception): Nothing? {
-        Log.w("PhotoEdit", "Lỗi ảnh", e)
+        Log.w("PhotoEdit", "Photo error", e)
         runOnUiThread { Toast.makeText(this, R.string.photo_error, Toast.LENGTH_LONG).show() }
         return null
     }
 
     override fun onDestroy() {
-        // Thoát mà không bấm Xong: bỏ các ảnh vừa thêm
+        // Left without Done: drop the photos that were just added
         if (isFinishing && id != AppWidgetManager.INVALID_APPWIDGET_ID) {
             worker.execute { PhotoStore.prune(applicationContext, id) }
         }

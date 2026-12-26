@@ -5,8 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 
 /**
- * Các cỡ khi thêm widget. Android không cho chọn cỡ lúc ghim, nên mỗi cỡ là một loại widget riêng;
- * ngoài cỡ ban đầu thì chúng giống hệt nhau.
+ * The sizes offered when adding a widget. Android cannot pin a widget at a chosen size, so each size is its
+ * own widget type; apart from the initial size they are identical.
  */
 enum class WidgetSize(
     val columns: Int,
@@ -21,7 +21,7 @@ enum class WidgetSize(
     fun component(context: Context) = ComponentName(context, provider)
 
     companion object {
-        /** Mã mọi widget đang đặt, không kể cỡ. */
+        /** Ids of all placed widgets, whatever their size. */
         fun placedIds(context: Context): IntArray {
             val manager = AppWidgetManager.getInstance(context)
             return entries.flatMap { manager.getAppWidgetIds(it.component(context)).asList() }.toIntArray()

@@ -4,19 +4,19 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 
-/** Rung nhẹ khi chạm. Dùng rung của hệ thống nên không cần quyền và tự tắt khi người dùng tắt rung chạm. */
+/** Light touch feedback. Uses the system's haptics, so it needs no permission and follows the user's setting. */
 object Haptics {
 
-    /** Rất nhẹ: qua một nấc, như sang ảnh khác hay đổi chỗ. */
+    /** Very light: one step passed, such as the next photo or a new position. */
     fun tick(view: View) = play(view, HapticFeedbackConstants.CLOCK_TICK)
 
-    /** Bấm nút. */
+    /** A button press. */
     fun click(view: View) = play(view, HapticFeedbackConstants.CONTEXT_CLICK)
 
-    /** Nhấc một ảnh lên để kéo. */
+    /** A photo is picked up to be dragged. */
     fun grab(view: View) = play(view, HapticFeedbackConstants.LONG_PRESS)
 
-    /** Xong việc: đã lưu, đã thêm, đã xóa. */
+    /** Something finished: saved, added or deleted. */
     fun confirm(view: View) = play(
         view, if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY,
     )

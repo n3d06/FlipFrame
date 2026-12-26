@@ -14,7 +14,7 @@ import android.widget.RemoteViews
 import java.io.IOException
 import kotlin.math.roundToInt
 
-/** Một ảnh, hoặc một chồng ảnh vuốt lên xuống để lật. Chỉ vẽ lại khi đổi ảnh, đổi cỡ hoặc khởi động máy. */
+/** One photo, or a stack to flip by swiping up and down. Only redrawn when photos or size change, or on boot. */
 open class PhotoWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -56,10 +56,10 @@ open class PhotoWidget : AppWidgetProvider() {
                     views = RemoteViews(context.packageName, R.layout.photo)
                     views.setImageViewBitmap(R.id.image, photo)
                 } catch (e: IOException) {
-                    Log.w("PhotoWidget", "Không đọc được ảnh của widget $id", e)
+                    Log.w("PhotoWidget", "Cannot read the photo of widget $id", e)
                 }
             }
-            // Có ảnh: chạm để xem to. Chưa có: chạm để chọn.
+            // With a photo: tap to view it. Without: tap to pick one.
             val target = if (key == null) PhotoEditActivity::class.java else PhotoViewActivity::class.java
             views.setOnClickPendingIntent(
                 android.R.id.background,
@@ -72,21 +72,21 @@ open class PhotoWidget : AppWidgetProvider() {
         }
 
         /**
-         * StackView đã vuốt mà nạp lại danh sách thì ảnh bị ẩn luôn, nên mỗi lần cập nhật phải dựng cái mới.
-         * Launcher chỉ dựng mới khi mã giao diện đổi. Xoay vòng nhiều mã vì vài lần cập nhật liền nhau có
-         * thể bị gộp làm một. Không lồng vào khung khác được: launcher sẽ bỏ danh sách ảnh.
+         * Reloading a StackView that was already swiped leaves its photos hidden, so every update needs a new one.
+         * The launcher only builds a new one when the layout id changes. Several ids take turns because updates in
+         * quick succession may be merged. Nesting RemoteViews does not work: the launcher drops the photo list.
          */
         private fun stack(context: Context, id: Int): RemoteViews {
             val views = RemoteViews(context.packageName, STACKS[PhotoStore.nextTurn(context) % STACKS.size])
-            // Địa chỉ mới mỗi lần để launcher nạp lại danh sách
-            @Suppress("DEPRECATION") // cách thay thế chỉ có từ Android 12
+            // A new address each time, so the launcher reloads the list
+            @Suppress("DEPRECATION") // the replacement only exists since Android 12
             views.setRemoteAdapter(
                 R.id.stack,
                 Intent(context, PhotoStackService::class.java)
-                    .setData(Uri.parse("anh://$id/${System.currentTimeMillis()}"))
+                    .setData(Uri.parse("photo://$id/${System.currentTimeMillis()}"))
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
             )
-            // Từng ảnh điền thêm khóa của mình vào mẫu này nên nó phải sửa được
+            // Each photo adds its key to this template, so it has to be mutable
             val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
             views.setPendingIntentTemplate(
                 R.id.stack,
@@ -102,7 +102,7 @@ open class PhotoWidget : AppWidgetProvider() {
         fun cut(context: Context, key: String, width: Int, height: Int, radius: Float): Bitmap =
             PhotoStore.render(PhotoStore.load(context, key), PhotoStore.crop(context, key), width, height, radius)
 
-        /** Rộng, cao (dp) khi màn hình dọc. */
+        /** Width and height (dp) in portrait. */
         fun size(context: Context, id: Int): Pair<Int, Int> {
             val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
@@ -112,13 +112,13 @@ open class PhotoWidget : AppWidgetProvider() {
 
         fun intent(context: Context, activity: Class<*>, id: Int): Intent =
             Intent(context, activity)
-                .setData(Uri.parse("anh://$id")) // tách riêng từng widget
+                .setData(Uri.parse("photo://$id")) // keeps the widgets apart
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
 
-// Cùng một widget, chỉ khác cỡ ban đầu (xem WidgetSize)
+// The same widget, only the initial size differs (see WidgetSize)
 class TallPhotoWidget : PhotoWidget()
 class WidePhotoWidget : PhotoWidget()
 class LargePhotoWidget : PhotoWidget()

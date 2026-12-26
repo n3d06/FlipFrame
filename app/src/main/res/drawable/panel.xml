@@ -1,4 +1,4 @@
-<!-- Cùng màu nền thư mục nhỏ của HyperOS: #EBEBEB phủ 25% -->
+<!-- Same color as the small folder background in HyperOS: #EBEBEB at 25% -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="#40EBEBEB" />
     <corners android:radius="24dp" />

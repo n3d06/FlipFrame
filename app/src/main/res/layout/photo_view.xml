@@ -1,0 +1,96 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <View
+        android:id="@+id/backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/black" />
+
+    <FrameLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <com.flipframe.PhotoPager
+            android:id="@+id/pager"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/photo_name" />
+
+        <FrameLayout
+            android:id="@+id/controls"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/shade_top"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="24dp">
+
+                <ImageButton
+                    android:id="@+id/close"
+                    style="@style/ToolButton"
+                    android:layout_margin="12dp"
+                    android:contentDescription="@string/photo_close"
+                    android:src="@drawable/ic_close"
+                    android:tooltipText="@string/photo_close" />
+
+                <TextView
+                    android:id="@+id/counter"
+                    style="@style/GlassText"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:textSize="16dp" />
+
+                <ImageButton
+                    android:id="@+id/edit"
+                    style="@style/ToolButton"
+                    android:layout_margin="12dp"
+                    android:contentDescription="@string/photo_edit"
+                    android:src="@drawable/ic_edit"
+                    android:tooltipText="@string/photo_edit" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/bottom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:background="@drawable/shade_bottom"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="24dp">
+
+                <HorizontalScrollView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginVertical="12dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_weight="1"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/thumbs"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <ImageButton
+                    android:id="@+id/rotate"
+                    style="@style/ToolButton"
+                    android:layout_margin="12dp"
+                    android:contentDescription="@string/photo_rotate"
+                    android:src="@drawable/ic_rotate"
+                    android:tooltipText="@string/photo_rotate" />
+            </LinearLayout>
+        </FrameLayout>
+    </FrameLayout>
+</FrameLayout>

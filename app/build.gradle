@@ -1,0 +1,26 @@
+plugins { id 'com.android.application' version '9.5.3' }
+
+android {
+    namespace = 'com.flipframe'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.flipframe'
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+    }
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+            // Ký bằng khóa debug của máy build để cài đè được lên bản đang dùng
+            signingConfig = signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}

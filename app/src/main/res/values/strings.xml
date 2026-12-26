@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">FlipFrame</string>
+    <string name="add">Thêm vào màn hình chính</string>
+    <string name="add_manual">Hãy nhấn giữ màn hình chính, chọn Tiện ích rồi tìm \"FlipFrame\".</string>
+    <string name="photo_name">Ảnh</string>
+    <string name="photo_empty">Chạm để chọn ảnh</string>
+    <string name="photo_pick">Thêm ảnh</string>
+    <string name="photo_done">Xong</string>
+    <string name="photo_edit">Sửa ảnh</string>
+    <string name="photo_crop">Kéo và chụm hai ngón để căn ảnh</string>
+    <string name="photo_close">Đóng</string>
+    <string name="photo_error">Không mở được ảnh này, hãy thử ảnh khác.</string>
+    <string name="photo_remove">Xóa</string>
+    <string name="photo_max">Mỗi widget chứa tối đa %1$d ảnh.</string>
+    <string name="photo_rotate">Xoay</string>
+    <string name="photo_counter">%1$d / %2$d</string>
+    <string name="pin_blocked">Máy đang chặn nút Thêm</string>
+    <string name="pin_blocked_help">Bấm Mở cài đặt, tìm quyền \"Lối tắt màn hình chính\" và chọn Cho phép, rồi quay lại bấm Thêm vào màn hình chính.\n\nHoặc nhấn giữ màn hình chính, chọn Tiện ích rồi tìm \"FlipFrame\".</string>
+    <string name="pin_settings">Mở cài đặt</string>
+    <string name="added">Đã thêm, mời bạn xem ở màn hình chính.</string>
+    <string name="photo_edit_title">Sửa ảnh</string>
+    <string name="photo_reset">Đặt lại</string>
+    <string name="photo_none">Chưa có ảnh nào.\nBấm dấu + để thêm.</string>
+    <string name="photo_hint">Kéo để di chuyển, chụm để phóng to</string>
+    <string name="photo_hint_order">Giữ ảnh nhỏ rồi kéo để đổi thứ tự</string>
+    <string name="photo_discard">Bỏ các thay đổi?</string>
+    <string name="photo_discard_yes">Bỏ</string>
+    <string name="photo_discard_no">Sửa tiếp</string>
+    <string name="photo_position">Ảnh %1$d</string>
+</resources>

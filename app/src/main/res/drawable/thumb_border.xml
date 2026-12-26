@@ -1,0 +1,9 @@
+<!-- Nét vẽ nằm giữa đường biên: bo 11dp + nửa nét 1dp = 12dp, khớp góc bo của ảnh (thumb.xml) -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <shape>
+            <stroke android:width="2dp" android:color="#FFFFFFFF" />
+            <corners android:radius="11dp" />
+        </shape>
+    </item>
+</selector>

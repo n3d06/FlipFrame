@@ -12,20 +12,40 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
 import java.io.IOException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /** One photo, or a stack to flip by swiping up and down. Only redrawn when photos or size change, or on boot. */
 open class PhotoWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        for (id in ids) update(context, id)
+        inBackground(ids) { update(context, it) }
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
-        update(context, id)
+        inBackground(intArrayOf(id)) { resize(context, it) }
 
     override fun onDeleted(context: Context, ids: IntArray) {
-        for (id in ids) PhotoStore.deleteAll(context, id)
+        inBackground(ids) { PhotoStore.deleteAll(context, it) }
+    }
+
+    /** Decoding photos would block the main thread. goAsync keeps the process alive until the work is done. */
+    private fun inBackground(ids: IntArray, work: (Int) -> Unit) {
+        val pending: PendingResult? = goAsync() // null when not called by a broadcast
+        worker.execute {
+            try {
+                for (id in ids) {
+                    try {
+                        work(id)
+                    } catch (e: Exception) {
+                        Log.e("PhotoWidget", "Cannot update widget $id", e) // the others still get their turn
+                    }
+                }
+            } finally {
+                pending?.finish()
+            }
+        }
     }
 
     companion object {
@@ -38,10 +58,32 @@ open class PhotoWidget : AppWidgetProvider() {
             R.layout.photo_stack_4, R.layout.photo_stack_5, R.layout.photo_stack_6, R.layout.photo_stack_7,
         )
 
+        /** Shared by all widget types, so their work never overlaps. */
+        internal val worker: ExecutorService = Executors.newSingleThreadExecutor()
+
+        /** The size and density each widget was last drawn for. */
+        private val drawn = HashMap<Int, Pair<Pair<Int, Int>, Int>>()
+
+        private fun look(context: Context, id: Int) = size(context, id) to context.resources.displayMetrics.densityDpi
+
+        /**
+         * Android delivers the steps of a resize one by one, each after the previous is finished. The first already
+         * draws the latest size, so the rest have nothing left to do.
+         */
+        @Synchronized
+        private fun resize(context: Context, id: Int) {
+            if (drawn[id] != look(context, id)) update(context, id)
+        }
+
+        /** Synchronized, so an older drawing never replaces a newer one. */
+        @Synchronized
         fun update(context: Context, id: Int) {
+            drawn.remove(id) // stays unknown if drawing fails
+            val look = look(context, id)
             val keys = PhotoStore.keys(context, id)
             val views = if (keys.size > 1) stack(context, id) else single(context, id, keys.firstOrNull())
             AppWidgetManager.getInstance(context).updateAppWidget(id, views)
+            drawn[id] = look
         }
 
         private fun single(context: Context, id: Int, key: String?): RemoteViews {
@@ -99,8 +141,11 @@ open class PhotoWidget : AppWidgetProvider() {
         }
 
         @Throws(IOException::class)
-        fun cut(context: Context, key: String, width: Int, height: Int, radius: Float): Bitmap =
-            PhotoStore.render(PhotoStore.load(context, key), PhotoStore.crop(context, key), width, height, radius)
+        fun cut(context: Context, key: String, width: Int, height: Int, radius: Float): Bitmap {
+            val crop = PhotoStore.crop(context, key)
+            val photo = PhotoStore.loadForFrame(context, key, crop, width, height)
+            return PhotoStore.render(photo, crop, width, height, radius)
+        }
 
         /** Width and height (dp) in portrait. */
         fun size(context: Context, id: Int): Pair<Int, Int> {

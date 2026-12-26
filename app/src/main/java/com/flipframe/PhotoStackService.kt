@@ -45,25 +45,27 @@ class PhotoStackService : RemoteViewsService() {
 
         override fun getViewAt(position: Int): RemoteViews {
             val views = loadingView
-            val key = keyAt(position) ?: return views
+            val index = indexAt(position) ?: return views
+            val key = keys[index]
             try {
                 val photo = PhotoWidget.cut(context, key, width, height, radius).apply { density = dpi }
                 views.setImageViewBitmap(R.id.image, photo)
             } catch (e: IOException) {
                 Log.w("PhotoStack", "Cannot read photo $key", e)
             }
+            views.setContentDescription(R.id.image, context.getString(R.string.photo_of, index + 1, keys.size))
             views.setOnClickFillInIntent(R.id.image, Intent().putExtra(PhotoWidget.EXTRA_PHOTO, key))
             return views
         }
 
         /** Swiping up in a StackView goes back one position, so reverse the order to get the next photo. */
-        private fun keyAt(position: Int): String? =
-            if (position < keys.size) keys[(keys.size - position) % keys.size] else null
+        private fun indexAt(position: Int): Int? =
+            if (position < keys.size) (keys.size - position) % keys.size else null
 
         override fun getLoadingView() = RemoteViews(context.packageName, R.layout.photo_card)
         override fun getCount() = keys.size
         override fun getViewTypeCount() = 1
-        override fun getItemId(position: Int) = keyAt(position)?.hashCode()?.toLong() ?: position.toLong()
+        override fun getItemId(position: Int) = indexAt(position)?.let { keys[it].hashCode().toLong() } ?: position.toLong()
         override fun hasStableIds() = true
         override fun onDestroy() = Unit
     }

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
+import androidx.annotation.WorkerThread
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -75,7 +76,11 @@ open class PhotoWidget : AppWidgetProvider() {
             if (drawn[id] != look(context, id)) update(context, id)
         }
 
-        /** Synchronized, so an older drawing never replaces a newer one. */
+        /**
+         * Synchronized, so an older drawing never replaces a newer one. Never on the main thread: Android waits there
+         * for PhotoStackService while this lock is held, so the two would block each other.
+         */
+        @WorkerThread
         @Synchronized
         fun update(context: Context, id: Int) {
             drawn.remove(id) // stays unknown if drawing fails

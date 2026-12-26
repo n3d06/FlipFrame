@@ -1,8 +1,15 @@
-plugins { id 'com.android.application' version '9.5.3' }
+buildscript {
+    dependencies { classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21' }
+}
+
+plugins {
+    id 'com.android.application' version '9.5.3'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.4.21'
+}
 
 android {
     namespace = 'com.flipframe'
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = 'com.flipframe'
         minSdk = 28
@@ -10,6 +17,7 @@ android {
         versionCode = 1
         versionName = '1.0'
     }
+    buildFeatures { compose = true }
     buildTypes {
         release {
             minifyEnabled = true
@@ -23,4 +31,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2026.12.00')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.13.1'
 }

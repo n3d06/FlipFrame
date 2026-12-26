@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">FlipFrame</string>
-    <string name="add">Thêm vào màn hình chính</string>
+    <string name="add">Thêm widget</string>
     <string name="add_manual">Hãy nhấn giữ màn hình chính, chọn Tiện ích rồi tìm \"FlipFrame\".</string>
     <string name="photo_name">Ảnh</string>
     <string name="photo_empty">Chạm để chọn ảnh</string>
@@ -15,10 +15,11 @@
     <string name="photo_rotate">Xoay</string>
     <string name="photo_counter">%1$d / %2$d</string>
     <string name="pin_blocked">Máy đang chặn nút Thêm</string>
-    <string name="pin_blocked_help">Bấm Mở cài đặt, tìm quyền \"Lối tắt màn hình chính\" và chọn Cho phép, rồi quay lại bấm Thêm vào màn hình chính.\n\nHoặc nhấn giữ màn hình chính, chọn Tiện ích rồi tìm \"FlipFrame\".</string>
+    <string name="pin_blocked_help">Bấm Mở cài đặt, tìm quyền \"Lối tắt màn hình chính\" và chọn Cho phép, rồi quay lại bấm Thêm widget.\n\nHoặc nhấn giữ màn hình chính, chọn Tiện ích rồi tìm \"FlipFrame\".</string>
     <string name="pin_settings">Mở cài đặt</string>
-    <string name="added">Đã thêm, mời bạn xem ở màn hình chính.</string>
+    <string name="added">Đã thêm vào màn hình chính</string>
     <string name="photo_edit_title">Sửa ảnh</string>
+    <string name="photo_undo">Hoàn tác</string>
     <string name="photo_reset">Đặt lại</string>
     <string name="photo_none">Chưa có ảnh nào.\nBấm dấu + để thêm.</string>
     <string name="photo_hint">Kéo để di chuyển, chụm để phóng to</string>
@@ -27,4 +28,20 @@
     <string name="photo_discard_yes">Bỏ</string>
     <string name="photo_discard_no">Sửa tiếp</string>
     <string name="photo_position">Ảnh %1$d</string>
+    <string name="welcome_title">Đưa ảnh ra màn hình chính</string>
+    <string name="widget_name">Widget %1$d</string>
+    <string name="widget_pick">Chọn ảnh</string>
+    <string name="widget_small">Ảnh 2×2</string>
+    <string name="widget_tall">Ảnh 2×3</string>
+    <string name="widget_wide">Ảnh 4×2</string>
+    <string name="widget_large">Ảnh 4×4</string>
+    <string name="size_title">Chọn cỡ widget</string>
+    <string name="size_cells">%1$d × %2$d</string>
+    <string name="widget_more">Tùy chọn</string>
+    <string name="rename">Đổi tên</string>
+    <string name="save">Lưu</string>
+    <string name="cancel">Hủy</string>
+    <string name="delete">Xóa</string>
+    <string name="delete_title">Xóa %1$s?</string>
+    <string name="delete_text">Ảnh trong widget sẽ bị xóa. Khung ngoài màn hình chính thì bạn nhấn giữ rồi gỡ.</string>
 </resources>

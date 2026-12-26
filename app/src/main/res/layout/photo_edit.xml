@@ -88,6 +88,14 @@
         android:orientation="horizontal">
 
         <ImageButton
+            android:id="@+id/undo"
+            style="@style/ToolButton"
+            android:layout_marginHorizontal="14dp"
+            android:contentDescription="@string/photo_undo"
+            android:src="@drawable/ic_undo"
+            android:tooltipText="@string/photo_undo" />
+
+        <ImageButton
             android:id="@+id/rotate"
             style="@style/ToolButton"
             android:layout_marginHorizontal="14dp"

@@ -1,7 +1,12 @@
 <resources>
+    <!-- Màu sắc nằm ở Theme.kt; ở đây chỉ cần nền trùng splash -->
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowShowWallpaper">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/splash</item>
+    </style>
+
+    <!-- Chỉ dùng lúc mở app; MainActivity đổi sang AppTheme ngay sau đó -->
+    <style name="SplashTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash</item>
     </style>
 
     <!-- Chữ trắng có bóng mờ để đọc được trên mọi hình nền -->

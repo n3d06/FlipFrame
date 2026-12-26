@@ -1,0 +1,5 @@
+<!-- Splash cho Android 11 trở xuống; từ Android 12 dùng splash của hệ thống (values-v31) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash" />
+    <item android:width="288dp" android:height="288dp" android:drawable="@drawable/ic_app_cards" android:gravity="center" />
+</layer-list>

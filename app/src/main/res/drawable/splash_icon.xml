@@ -1,0 +1,20 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/ic_app_cards">
+    <target android:name="back">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:duration="450" android:interpolator="@android:interpolator/overshoot" android:propertyName="translateX" android:startOffset="100" android:valueFrom="-10" android:valueTo="0" android:valueType="floatType" />
+                <objectAnimator android:duration="450" android:interpolator="@android:interpolator/overshoot" android:propertyName="translateY" android:startOffset="100" android:valueFrom="10" android:valueTo="0" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="middle">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:duration="450" android:interpolator="@android:interpolator/overshoot" android:propertyName="translateX" android:startOffset="100" android:valueFrom="-5" android:valueTo="0" android:valueType="floatType" />
+                <objectAnimator android:duration="450" android:interpolator="@android:interpolator/overshoot" android:propertyName="translateY" android:startOffset="100" android:valueFrom="5" android:valueTo="0" android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

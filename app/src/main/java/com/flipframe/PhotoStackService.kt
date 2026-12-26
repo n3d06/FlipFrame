@@ -1,0 +1,76 @@
+package com.flipframe
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import android.widget.RemoteViews
+import android.widget.RemoteViewsService
+import java.io.IOException
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** Cấp từng ảnh đã cắt sẵn cho chồng ảnh trên màn hình chính. */
+class PhotoStackService : RemoteViewsService() {
+
+    override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = Factory(
+        applicationContext,
+        intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID),
+    )
+
+    private class Factory(private val context: Context, private val id: Int) : RemoteViewsFactory {
+        private var keys = emptyList<String>()
+        private var width = 0
+        private var height = 0
+        private var radius = 0f
+        private var dpi = 0 // ảnh bị giảm nét thì ghi mật độ thấp hơn, để vẫn hiện đúng cỡ
+
+        override fun onCreate() = Unit
+
+        override fun onDataSetChanged() {
+            keys = PhotoStore.keys(context, id)
+            val (w, h) = PhotoWidget.size(context, id)
+            val metrics = context.resources.displayMetrics
+            val full = metrics.density * CARD
+            val bytes = 4 * w * full * h * full * max(1, keys.size)
+            val shrink = min(1f, sqrt(MAX_BYTES / bytes))
+            val scale = full * shrink
+            width = (w * scale).roundToInt()
+            height = (h * scale).roundToInt()
+            dpi = (metrics.densityDpi * shrink).roundToInt()
+            radius = PhotoWidget.RADIUS * scale
+        }
+
+        override fun getViewAt(position: Int): RemoteViews {
+            val views = loadingView
+            val key = keyAt(position) ?: return views
+            try {
+                val photo = PhotoWidget.cut(context, key, width, height, radius).apply { density = dpi }
+                views.setImageViewBitmap(R.id.image, photo)
+            } catch (e: IOException) {
+                Log.w("PhotoStack", "Không đọc được ảnh $key", e)
+            }
+            views.setOnClickFillInIntent(R.id.image, Intent().putExtra(PhotoWidget.EXTRA_PHOTO, key))
+            return views
+        }
+
+        /** StackView vuốt lên là lùi vị trí, nên xếp ngược để vuốt lên ra ảnh kế tiếp. */
+        private fun keyAt(position: Int): String? =
+            if (position < keys.size) keys[(keys.size - position) % keys.size] else null
+
+        override fun getLoadingView() = RemoteViews(context.packageName, R.layout.photo_card)
+        override fun getCount() = keys.size
+        override fun getViewTypeCount() = 1
+        override fun getItemId(position: Int) = keyAt(position)?.hashCode()?.toLong() ?: position.toLong()
+        override fun hasStableIds() = true
+        override fun onDestroy() = Unit
+    }
+
+    private companion object {
+        /** Hệ thống giới hạn tổng bộ nhớ ảnh của một widget; vượt mức này thì giảm độ nét. */
+        const val MAX_BYTES = 12f * 1024 * 1024
+        const val CARD = 0.9f // StackView chừa 10% cho mép các ảnh phía sau
+    }
+}

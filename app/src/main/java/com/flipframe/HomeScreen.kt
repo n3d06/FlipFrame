@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,9 +19,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,6 +50,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -203,13 +203,31 @@ private fun WidgetCard(
             MoreMenu(onRename, onDelete)
         }
         if (widget.photos.isNotEmpty()) {
-            LazyRow(
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(widget.photos, key = { _, photo -> photo.key }) { index, photo ->
-                    val description = stringResource(R.string.photo_position, index + 1)
-                    PhotoTile(photo, widget.aspect, description) { onView(widget.id, photo.key) }
+            PhotoGrid(widget, onView)
+        }
+    }
+}
+
+/** Mọi ảnh của widget, xếp vừa khít bề ngang nên không ảnh nào bị cắt. */
+@Composable
+private fun PhotoGrid(widget: WidgetPhotos, onView: (Int, String) -> Unit) {
+    val columns = when {
+        widget.aspect > 1.4f -> 2
+        widget.aspect > 0.75f -> 3
+        else -> 4
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
+        val width = (maxWidth - TILE_GAP * (columns - 1)) / columns
+        val tile = DpSize(width, width / widget.aspect)
+        Column(verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+            widget.photos.chunked(columns).forEachIndexed { row, photos ->
+                Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+                    photos.forEachIndexed { column, photo ->
+                        key(photo.key) {
+                            val description = stringResource(R.string.photo_position, row * columns + column + 1)
+                            PhotoTile(photo, tile, description) { onView(widget.id, photo.key) }
+                        }
+                    }
                 }
             }
         }
@@ -250,9 +268,8 @@ private fun MoreMenu(onRename: () -> Unit, onDelete: () -> Unit) {
 
 /** Ảnh cắt đúng phần đã căn và đúng tỉ lệ khung, giống hệt ngoài màn hình chính. */
 @Composable
-private fun PhotoTile(photo: WidgetPhoto, aspect: Float, description: String, onClick: () -> Unit) {
+private fun PhotoTile(photo: WidgetPhoto, tile: DpSize, description: String, onClick: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val tile = DpSize(TILE_HEIGHT * aspect, TILE_HEIGHT)
     val pixels = with(LocalDensity.current) { IntSize(tile.width.roundToPx(), tile.height.roundToPx()) }
     val image by produceState<ImageBitmap?>(null, photo, pixels) {
         value = withContext(Dispatchers.IO) {
@@ -266,7 +283,7 @@ private fun PhotoTile(photo: WidgetPhoto, aspect: Float, description: String, on
     }
     Box(
         Modifier.size(tile)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             .clickable(onClickLabel = description, onClick = onClick),
     ) {
@@ -274,7 +291,7 @@ private fun PhotoTile(photo: WidgetPhoto, aspect: Float, description: String, on
     }
 }
 
-private val TILE_HEIGHT = 120.dp
+private val TILE_GAP = 8.dp
 
 @Composable
 fun RenameDialog(name: String, onClose: () -> Unit, onSave: (String) -> Unit) {

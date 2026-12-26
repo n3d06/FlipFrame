@@ -72,7 +72,7 @@
         <!-- Empty taskAffinity: closing a photo goes straight back to the home screen -->
         <activity
             android:name=".PhotoEditActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:excludeFromRecents="true"
             android:exported="true"
             android:taskAffinity=""
@@ -83,7 +83,7 @@
         </activity>
         <activity
             android:name=".PhotoViewActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""

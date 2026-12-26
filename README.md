@@ -25,3 +25,11 @@ Requires JDK 17 or later and Android SDK 37.1.
 ```
 
 The APK is in `app/build/outputs/apk/release/`, signed with the build machine's debug key.
+
+## Test
+
+```
+./gradlew testDebugUnitTest lintDebug
+```
+
+Every push to `main` and every pull request runs the build, the tests and lint.
